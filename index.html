@@ -266,6 +266,41 @@
   .sim-fila span:first-child { color: var(--tenue); font-weight: 600; }
   .sim-fila strong { font-size: 17px; font-weight: 900; font-style: italic; text-align: right; }
 
+  /* ---------- celebración de subida de nivel ---------- */
+  .subida { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(10, 10, 10, .82); animation: aparecer .35s ease both; overflow: hidden; }
+  .subida.cerrando { animation: desaparecer .3s ease both; }
+  @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes desaparecer { to { opacity: 0; } }
+  .subida-rayos { position: absolute; width: 760px; height: 760px; left: 50%; top: 38%; margin: -380px 0 0 -380px; border-radius: 50%;
+    background: repeating-conic-gradient(rgba(255, 210, 0, .22) 0 10deg, transparent 10deg 20deg);
+    -webkit-mask: radial-gradient(circle, #000 18%, transparent 62%); mask: radial-gradient(circle, #000 18%, transparent 62%);
+    animation: girar 14s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .subida-caja { position: relative; width: 100%; max-width: 340px; text-align: center; color: #fff; }
+  .subida-medallas { position: relative; height: 210px; }
+  .subida-medallas img { position: absolute; left: 50%; top: 0; width: 170px; margin-left: -85px; }
+  .med-vieja { animation: irse 1s ease-in .3s both; }
+  @keyframes irse { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.06); } 100% { transform: scale(.2) translateY(60px); opacity: 0; } }
+  .med-nueva { animation: llegar 1s cubic-bezier(.2, 1.6, .4, 1) 1.15s both; filter: drop-shadow(0 0 22px rgba(255, 220, 120, .6)); }
+  @keyframes llegar { 0% { transform: translateY(-260px) scale(.6) rotate(-20deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+  .med-brillo { position: absolute; left: 50%; top: 0; width: 170px; height: 200px; margin-left: -85px; overflow: hidden; border-radius: 50% 50% 46% 46%; pointer-events: none; }
+  .med-brillo::after { content: ""; position: absolute; top: -20%; left: -60%; width: 40%; height: 140%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); transform: rotate(18deg); animation: brillo 1.1s ease 2.2s both; }
+  @keyframes brillo { from { left: -60%; } to { left: 130%; } }
+  .subida-texto { animation: subirTexto .6s ease 1.9s both; }
+  @keyframes subirTexto { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .subida-texto .titulo { font-size: 34px; color: var(--amarillo); text-shadow: 3px 3px 0 #000; }
+  .subida-texto p { margin-top: 6px; font-size: 18px; font-weight: 700; }
+  .subida-ea { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 14px; border-radius: 999px; background: #fff; color: #141414; border: 2.5px solid #000; box-shadow: 3px 3px 0 #000; font-weight: 800; }
+  .subida-ea s { color: #5E5A52; font-weight: 700; }
+  .subida-ea b { color: #00753C; font-size: 18px; font-style: italic; }
+  .subida .boton { margin-top: 22px; }
+  .confeti { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: caer linear both; }
+  @keyframes caer { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 1; transform: translate(var(--dx), 110vh) rotate(var(--rot)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .subida-rayos, .confeti { display: none; }
+    .med-vieja { display: none; } .med-nueva, .subida-texto, .med-brillo::after { animation: none; }
+  }
+
   /* ---------- navegación ---------- */
   nav {
     position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
@@ -663,6 +698,14 @@ function errorCarga(msg, reintentable) {
 async function pedir(path) {
   if (DEMO) {
     await new Promise(r => setTimeout(r, 400));
+    const nv = new URLSearchParams(location.search).get("nivel");
+    if (path === "/me" && nv) {
+      const n = DEMO_DATA.me.niveles.find(x => x.id === nv);
+      const sigId = nv === "bronce" ? "plata" : nv === "plata" ? "oro" : null;
+      const s2 = sigId && DEMO_DATA.me.niveles.find(x => x.id === sigId);
+      return Object.assign({}, DEMO_DATA.me, { nivel_info: n, capital: n.minimo + 250000, tasa_ea: n.ea, tasa_mensual: Math.pow(1 + n.ea, 1 / 12) - 1,
+        siguiente: s2 ? { id: s2.id, nombre: s2.nombre, minimo: s2.minimo, falta: s2.minimo - n.minimo - 250000, avance: .1 } : null });
+    }
     if (path === "/me" && new URLSearchParams(location.search).has("cliente"))
       return { es_socio: false, first_name: "Raven", niveles: DEMO_DATA.me.niveles };
     return DEMO_DATA[path.slice(1)];
@@ -978,6 +1021,84 @@ function pintarBarraTg(rojo) {
   try { tg.setHeaderColor(rojo ? (document.body.classList.contains("halloween") ? "#141414" : "#E7191F") : fondo); } catch (e) {}
 }
 
+// ===== Celebración de subida de nivel (se muestra una sola vez por subida) =====
+const RANGO_NIVEL = { bronce: 1, plata: 2, oro: 3 };
+const CLAVE_NIVEL = "cs_nivel_celebrado";   // registro nuevo: todos ven su celebración una vez
+function nubeDisponible() { return !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9")); }
+function leerNivelVisto() {
+  return new Promise(res => {
+    let local = "";
+    try { local = localStorage.getItem(CLAVE_NIVEL) || ""; } catch (e) {}
+    if (!nubeDisponible()) return res(local);
+    try { tg.CloudStorage.getItem(CLAVE_NIVEL, (err, v) => res(err ? local : (v || local))); } catch (e) { res(local); }
+  });
+}
+function guardarNivelVisto(id) {
+  try { localStorage.setItem(CLAVE_NIVEL, id); } catch (e) {}
+  if (nubeDisponible()) { try { tg.CloudStorage.setItem(CLAVE_NIVEL, id, () => {}); } catch (e) {} }
+}
+async function revisarSubidaNivel() {
+  if (!ME || !ME.es_socio || !ME.nivel_info) return;
+  const actual = ME.nivel_info.id;
+  const prueba = new URLSearchParams(location.search).get("subida");   // para probar: ?subida=bronce
+  const visto = prueba || await leerNivelVisto();
+  if (!prueba) guardarNivelVisto(actual);
+  if (!visto) {
+    // Primera vez con esta versión: se celebra su nivel actual, como si acabara de subir
+    const anterior = { oro: "plata", plata: "bronce" }[actual] || null;
+    celebrarSubida(anterior, ME.nivel_info);
+  } else if (RANGO_NIVEL[actual] > (RANGO_NIVEL[visto] || 0)) {
+    celebrarSubida(visto, ME.nivel_info);
+  }
+}
+function celebrarSubida(anteriorId, nuevo) {
+  const anterior = anteriorId ? (ME.niveles || []).find(n => n.id === anteriorId) : null;
+  const capa = document.createElement("div");
+  capa.className = "subida";
+  capa.setAttribute("role", "dialog");
+  capa.setAttribute("aria-modal", "true");
+  capa.setAttribute("aria-labelledby", "subida-titulo");
+  capa.innerHTML =
+    '<div class="subida-rayos" aria-hidden="true"></div>' +
+    '<div class="subida-caja">' +
+      '<div class="subida-medallas" aria-hidden="true"><img class="med-vieja" alt=""><img class="med-nueva" alt=""><div class="med-brillo"></div></div>' +
+      '<div class="subida-texto">' +
+        '<p class="titulo" id="subida-titulo">' + (anterior ? "¡Subiste de nivel!" : "¡Bienvenido, socio!") + '</p>' +
+        '<p id="subida-sub"></p>' +
+        (anterior && anterior.ea != null && nuevo.ea != null ? '<div class="subida-ea"><s></s><span aria-hidden="true">→</span><b></b></div>' : "") +
+        '<button class="boton" type="button">¡Genial!</button>' +
+      "</div>" +
+    "</div>";
+  if (anterior) capa.querySelector(".med-vieja").src = IMG[anteriorId];
+  else { capa.querySelector(".med-vieja").remove(); capa.querySelector(".med-nueva").style.animationDelay = ".4s"; }
+  capa.querySelector(".med-nueva").src = IMG[nuevo.id];
+  capa.querySelector("#subida-sub").textContent = (anterior ? "Ahora eres Socio " : "Eres Socio ") + nuevo.nombre;
+  if (capa.querySelector(".subida-ea")) {
+    capa.querySelector(".subida-ea s").textContent = pct(anterior.ea) + " E.A.";
+    capa.querySelector(".subida-ea b").textContent = pct(nuevo.ea) + " E.A.";
+    capa.querySelector(".subida-ea").setAttribute("aria-label", "Tu rentabilidad pasa de " + pct(anterior.ea) + " a " + pct(nuevo.ea) + " efectivo anual");
+  }
+  const colores = ["#E7191F", "#FFD200", "#00BF63", "#FFFFFF"];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement("span");
+    c.className = "confeti";
+    c.setAttribute("aria-hidden", "true");
+    c.style.left = Math.random() * 100 + "%";
+    c.style.background = colores[i % colores.length];
+    c.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
+    c.style.setProperty("--rot", (Math.random() * 900 - 450) + "deg");
+    c.style.animationDuration = (2.4 + Math.random() * 2) + "s";
+    c.style.animationDelay = (1.2 + Math.random() * 1.6) + "s";
+    capa.appendChild(c);
+  }
+  const cerrar = () => { capa.classList.add("cerrando"); setTimeout(() => capa.remove(), 300); };
+  capa.querySelector("button").addEventListener("click", cerrar);
+  document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { cerrar(); document.removeEventListener("keydown", esc); } });
+  document.body.appendChild(capa);
+  setTimeout(() => capa.querySelector("button").focus({ preventScroll: true }), 2000);
+  setTimeout(() => { if (tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred) tg.HapticFeedback.notificationOccurred("success"); }, 1200);
+}
+
 // ===== Arranque =====
 async function cargar() {
   $("carga-info").hidden = false; $("carga-error").hidden = true;
@@ -992,6 +1113,7 @@ async function cargar() {
     $("app").hidden = false; $("nav").hidden = false; document.body.classList.add("en-inicio");
     avanzar(100, "¡Listo!");
     await terminarCarga();
+    revisarSubidaNivel();
   } catch (e) {
     if (e && e.tipo === "sesion") errorCarga("Tu sesión venció. Cierra la app y vuelve a abrirla desde el bot.", false);
     else errorCarga("No se pudo cargar tu información. Revisa tu conexión e inténtalo de nuevo.", true);
