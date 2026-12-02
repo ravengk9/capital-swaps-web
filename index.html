@@ -190,7 +190,7 @@
   @keyframes cruzar { 0% { transform: translate(0, 0) rotate(-4deg); } 25% { transform: translate(28vw, -14px) rotate(4deg); } 50% { transform: translate(56vw, 6px) rotate(-4deg); } 75% { transform: translate(84vw, -10px) rotate(4deg); } 100% { transform: translate(115vw, 0) rotate(-4deg); } }
   .telarana { position: absolute; top: var(--arriba); right: 0; width: 110px; height: 110px; }
   .cabecera { position: relative; overflow: hidden; }
-  .cabecera > *:not(.hw) { position: relative; }
+  .cabecera > *:not(.hw):not(.nv) { position: relative; }
   .halloween-saludo { margin: 14px 18px 0; padding: 12px 14px; align-items: center; gap: 12px; }
   body.halloween .halloween-saludo { display: flex; }
   .halloween-saludo svg { width: 46px; height: 46px; flex-shrink: 0; }
@@ -322,6 +322,7 @@
   .navidad-saludo { margin: 14px 18px 0; padding: 12px 14px; align-items: center; gap: 12px; }
   body.navidad .navidad-saludo { display: flex; }
   .navidad-saludo svg { width: 64px; height: 50px; flex-shrink: 0; }
+  body.navidad .cabecera { padding-top: calc(58px + var(--arriba)); }
   @media (prefers-reduced-motion: reduce) { .foco, .estrella-nv, .llama { animation: none; } }
 
   /* ---------- navegación ---------- */
